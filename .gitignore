@@ -1,0 +1,21 @@
+# Python 缓存
+__pycache__/
+*.pyc
+
+# 测试缓存
+.pytest_cache/
+
+# 日志
+logs/
+
+# 环境变量文件（含 cookie、密码，绝不进仓库）
+.env
+
+# 编辑器配置
+.idea/
+
+# 虚拟环境
+venv/
+.venv/
+ceshi/
+临时.py
