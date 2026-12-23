@@ -1,21 +1,26 @@
-# Python 缓存
+# Python cache
 __pycache__/
 *.pyc
-
-# 测试缓存
 .pytest_cache/
 
-# 日志
+# Logs
 logs/
 
-# 环境变量文件（含 cookie、密码，绝不进仓库）
+# Environment variables (contains JSESSIONID, never commit)
 .env
 
-# 编辑器配置
+# PyCharm
 .idea/
 
-# 虚拟环境
+# Virtual env
 venv/
 .venv/
+
+# Practice files
 ceshi/
 临时.py
+
+# Test reports (regenerated on every run)
+report.html
+allure-results/
+allure-report/

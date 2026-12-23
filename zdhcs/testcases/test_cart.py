@@ -8,13 +8,16 @@ from api.cart_api import (
 from data import (
     CART_COUNT_NORMAL,
     CART_COUNT_OVER,
-    CART_ITEM_ID,
     GOODS_ONLINE,
     GOODS_ONLINE_NAME,
 )
+from db import query_one  # 删除用例要用它做数据库二次校验
+
+# 注意：原来这里还 import 了 CART_ITEM_ID，现在不需要了。
+# 那个值是写死的常量，对应的记录早就被逻辑删除了，改用夹具现场查。
 
 
-def test_shop_cart_add_success():
+def test_shop_cart_add_success(empty_cart):
     """加购物车：上架商品 + 数量 1，resultCode 应为 200"""
     response = add_shop_cart(GOODS_ONLINE, goods_count=1)
 
@@ -30,11 +33,13 @@ def test_shop_cart_add_success():
     assert result["message"] == "SUCCESS", f"message 不对：{result['message']}"
 
 
-def test_shop_cart_update_count_success():
+def test_shop_cart_update_count_success(cart_with_one_item):
     """改数量：把购物车项数量改为 3，resultCode 应为 200"""
-    response = update_shop_cart_count(CART_ITEM_ID, CART_COUNT_NORMAL)
+    cart_item_id = cart_with_one_item  # 夹具已造好 1 件商品，这里拿到它的 id
+    response = update_shop_cart_count(cart_item_id, CART_COUNT_NORMAL)
 
-    print(f"\n[改数量] 最终地址: {response.url}")
+    print(f"\n[改数量] cart_item_id: {cart_item_id}")
+    print(f"[改数量] 最终地址: {response.url}")
     print(f"[改数量] HTTP 状态码: {response.status_code}")
 
     assert response.status_code == 200, f"HTTP 层就不通：{response.status_code}"
@@ -45,11 +50,13 @@ def test_shop_cart_update_count_success():
     assert result["resultCode"] == 200, f"业务失败：{result['message']}"
 
 
-def test_shop_cart_update_count_over_limit():
-    """改数量：超过单项上限 5 件，应返回 resultCode=500"""
-    response = update_shop_cart_count(CART_ITEM_ID, CART_COUNT_OVER)
+def test_shop_cart_update_count_over_limit(cart_with_one_item):
+    """改数量：超过单项上限，应返回 resultCode=500"""
+    cart_item_id = cart_with_one_item
+    response = update_shop_cart_count(cart_item_id, CART_COUNT_OVER)
 
-    print(f"\n[超限] 最终地址: {response.url}")
+    print(f"\n[超限] cart_item_id: {cart_item_id}")
+    print(f"[超限] 最终地址: {response.url}")
     print(f"[超限] HTTP 状态码: {response.status_code}")
 
     assert response.status_code == 200, f"HTTP 层不通：{response.status_code}"
@@ -61,8 +68,9 @@ def test_shop_cart_update_count_over_limit():
     assert "超出单个商品的最大购买数量" in result["message"], f"错误信息不对：{result['message']}"
 
 
-def test_shop_cart_list():
+def test_shop_cart_list(cart_with_three_items):
     """购物车列表页：3 件商品，合计 135.00 元"""
+    # 这个用例不需要夹具返回值，只要它把 3 件商品准备好就行
     response = get_shop_cart_list()
 
     print(f"\n[购物车] 最终地址: {response.url}")
@@ -74,11 +82,13 @@ def test_shop_cart_list():
     assert "135.00元" in response.text, "合计金额不对，应该是 3 件 × 45 元"
 
 
-def test_shop_cart_delete_success():
-    """删除购物车项：成功返回 resultCode 200（跑完这条数据就没了）"""
-    response = delete_shop_cart(CART_ITEM_ID)
+def test_shop_cart_delete_success(cart_with_one_item):
+    """删除购物车项：接口返回 resultCode 200，且数据库里确实查不到了"""
+    cart_item_id = cart_with_one_item
+    response = delete_shop_cart(cart_item_id)
 
-    print(f"\n[删除] 最终地址: {response.url}")
+    print(f"\n[删除] cart_item_id: {cart_item_id}")
+    print(f"[删除] 最终地址: {response.url}")
     print(f"[删除] HTTP 状态码: {response.status_code}")
 
     assert response.status_code == 200, f"HTTP 层不通：{response.status_code}"
@@ -88,3 +98,11 @@ def test_shop_cart_delete_success():
 
     assert result["resultCode"] == 200, f"删除失败：{result['message']}"
     assert result["message"] == "SUCCESS", f"message 不对：{result['message']}"
+
+    # 二次校验：接口说删了，数据库里是不是真的没了（只认 is_deleted = 0 的有效记录）
+    row = query_one(
+        "SELECT cart_item_id FROM tb_newbee_mall_shopping_cart_item "
+        "WHERE cart_item_id = %s AND is_deleted = 0",
+        (cart_item_id,),
+    )
+    assert row is None, f"接口说删成功了，但数据库里还能查到 cart_item_id={cart_item_id}"
