@@ -1,4 +1,6 @@
 """购物车模块用例：加购、改数量、列表页、删除"""
+import pytest
+
 from api.cart_api import (
     add_shop_cart,
     delete_shop_cart,
@@ -16,7 +18,7 @@ from db import query_one  # 删除用例要用它做数据库二次校验
 # 注意：原来这里还 import 了 CART_ITEM_ID，现在不需要了。
 # 那个值是写死的常量，对应的记录早就被逻辑删除了，改用夹具现场查。
 
-
+@pytest.mark.smoke
 def test_shop_cart_add_success(empty_cart):
     """加购物车：上架商品 + 数量 1，resultCode 应为 200"""
     response = add_shop_cart(GOODS_ONLINE, goods_count=1)
@@ -32,7 +34,7 @@ def test_shop_cart_add_success(empty_cart):
     assert result["resultCode"] == 200, f"业务失败：{result['message']}"
     assert result["message"] == "SUCCESS", f"message 不对：{result['message']}"
 
-
+@pytest.mark.regression
 def test_shop_cart_update_count_success(cart_with_one_item):
     """改数量：把购物车项数量改为 3，resultCode 应为 200"""
     cart_item_id = cart_with_one_item  # 夹具已造好 1 件商品，这里拿到它的 id
@@ -49,7 +51,7 @@ def test_shop_cart_update_count_success(cart_with_one_item):
 
     assert result["resultCode"] == 200, f"业务失败：{result['message']}"
 
-
+@pytest.mark.regression
 def test_shop_cart_update_count_over_limit(cart_with_one_item):
     """改数量：超过单项上限，应返回 resultCode=500"""
     cart_item_id = cart_with_one_item
@@ -67,7 +69,7 @@ def test_shop_cart_update_count_over_limit(cart_with_one_item):
     assert result["resultCode"] == 500, f"期望业务失败，实际返回：{result['resultCode']}"
     assert "超出单个商品的最大购买数量" in result["message"], f"错误信息不对：{result['message']}"
 
-
+@pytest.mark.regression
 def test_shop_cart_list(cart_with_three_items):
     """购物车列表页：3 件商品，合计 135.00 元"""
     # 这个用例不需要夹具返回值，只要它把 3 件商品准备好就行
@@ -81,7 +83,7 @@ def test_shop_cart_list(cart_with_three_items):
     assert GOODS_ONLINE_NAME in response.text, "页面上没看到商品名，购物车可能是空的"
     assert "135.00元" in response.text, "合计金额不对，应该是 3 件 × 45 元"
 
-
+@pytest.mark.regression
 def test_shop_cart_delete_success(cart_with_one_item):
     """删除购物车项：接口返回 resultCode 200，且数据库里确实查不到了"""
     cart_item_id = cart_with_one_item

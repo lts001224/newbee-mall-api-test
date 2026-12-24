@@ -1,4 +1,6 @@
 """订单模块：下单 / 详情 / 列表 / 取消 / 支付 / 越权"""
+import pytest
+
 from api.cart_api import add_shop_cart
 from api.order_api import (
     save_order,
@@ -29,7 +31,7 @@ def create_order():
 
     return order_no
 
-
+@pytest.mark.smoke
 def test_save_order_and_detail():
     """下单主流程：下单拿到订单号 → 打开订单详情页"""
     order_no = create_order()
@@ -45,7 +47,7 @@ def test_save_order_and_detail():
     assert "待支付" in detail.text, "新订单的状态不是待支付"
     assert "order-detail.css" in detail.text, "打开的不是订单详情页模板"
 
-
+@pytest.mark.regression
 def test_order_list_contains_new_order():
     """我的订单列表：刚下的单必须能在列表页看到"""
     order_no = create_order()
@@ -58,7 +60,7 @@ def test_order_list_contains_new_order():
     assert response.status_code == 200, f"订单列表打不开，实际 {response.status_code}"
     assert order_no in response.text, "订单列表里找不到刚下的单"
 
-
+@pytest.mark.regression
 def test_cancel_order_success():
     """取消订单：待支付订单可取消，返回 resultCode 200"""
     order_no = create_order()
@@ -73,7 +75,7 @@ def test_cancel_order_success():
     body = response.json()
     assert body["resultCode"] == 200, f"取消失败：{body.get('message')}"
 
-
+@pytest.mark.regression
 def test_cancel_order_twice_fail():
     """取消订单反例：同一单取消两次，第二次必须失败"""
     order_no = create_order()
@@ -89,7 +91,7 @@ def test_cancel_order_twice_fail():
     assert body["resultCode"] == 500, f"已取消的订单居然能再取消一次：{body}"
     assert "订单状态异常" in body.get("message", ""), f"错误文案不对：{body.get('message')}"
 
-
+@pytest.mark.regression
 def test_pay_success():
     """支付：待支付订单支付成功，之后再支付必须被拒（证明状态真的变了）"""
     order_no = create_order()
@@ -110,7 +112,7 @@ def test_pay_success():
     assert "订单状态异常" in again_body.get("message", ""), \
         f"错误文案不对：{again_body.get('message')}"
 
-
+@pytest.mark.regression
 def test_pay_page_before_pay():
     """支付页：待支付订单能打开支付方式页和支付页"""
     order_no = create_order()
@@ -125,7 +127,7 @@ def test_pay_page_before_pay():
     assert select.status_code == 200, f"支付方式页打不开：{select.status_code}"
     assert page.status_code == 200, f"支付页打不开：{page.status_code}"
 
-
+@pytest.mark.regression
 def test_pay_page_after_pay_rejected():
     """支付页反例：已支付的订单不该还能打开支付页"""
     order_no = create_order()
@@ -140,7 +142,7 @@ def test_pay_page_after_pay_rejected():
     assert response.status_code != 200 or "订单状态异常" in response.text, \
         "已支付的订单居然还能打开支付页"
 
-
+@pytest.mark.regression
 def test_cancel_other_user_order_forbidden():
     """水平越权：用自己的登录态取消别人的订单，必须被拒"""
     print(f"\n[越权] 目标订单号: {OTHER_USER_ORDER_NO}")
@@ -151,6 +153,7 @@ def test_cancel_other_user_order_forbidden():
 
     assert "无权限" in response.text, "居然取消了别人的订单"
 
+@pytest.mark.regression
 def test_finish_order_success(shipped_order):
     """确认收货：已出库订单可确认收货（数据由 fixture 造，跑几次都行）"""
     print(f"\n[确认收货] 目标订单号: {shipped_order}")
