@@ -1,4 +1,4 @@
-"""商品模块用例：首页、搜索、详情"""
+"""商品模块用例：首页、搜索、详情 whereevery"""
 import pytest
 
 from api.goods_api import get_goods_detail, get_home_page, search_goods
