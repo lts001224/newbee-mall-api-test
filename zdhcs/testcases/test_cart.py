@@ -35,15 +35,29 @@ def test_shop_cart_add_success(empty_cart):
     assert result["message"] == "SUCCESS", f"message 不对：{result['message']}"
 
 @pytest.mark.regression
-def test_shop_cart_update_count_success(cart_with_one_item):
-    """改数量：把购物车项数量改为 3，resultCode 应为 200"""
+@pytest.mark.parametrize(
+    "goods_count",
+    [
+        # 合法最小值：从夹具初始的 1 件改成 1 件
+        1,
+
+        # 合法最大值：后端允许的单个商品最大购买数量是 5
+        5,
+    ],
+    ids=["min_count_1", "max_count_5"],
+)
+def test_shop_cart_update_count_success(cart_with_one_item, goods_count):
+    """改数量：合法边界值 1 和 5 都应返回成功"""
     cart_item_id = cart_with_one_item  # 夹具已造好 1 件商品，这里拿到它的 id
-    response = update_shop_cart_count(cart_item_id, CART_COUNT_NORMAL)
+
+    response = update_shop_cart_count(cart_item_id, goods_count)
 
     print(f"\n[改数量] cart_item_id: {cart_item_id}")
+    print(f"[改数量] 提交数量: {goods_count}")
     print(f"[改数量] 最终地址: {response.url}")
     print(f"[改数量] HTTP 状态码: {response.status_code}")
 
+    # HTTP 状态码为 200 只代表请求到达了后端，不代表业务成功
     assert response.status_code == 200, f"HTTP 层就不通：{response.status_code}"
 
     result = response.json()
@@ -51,23 +65,54 @@ def test_shop_cart_update_count_success(cart_with_one_item):
 
     assert result["resultCode"] == 200, f"业务失败：{result['message']}"
 
+
 @pytest.mark.regression
-def test_shop_cart_update_count_over_limit(cart_with_one_item):
-    """改数量：超过单项上限，应返回 resultCode=500"""
+@pytest.mark.parametrize(
+    "goods_count, expected_result_code, expected_message_keyword",
+    [
+        # 超过后端最大购买数量 5：数量 6，应返回业务错误
+        (CART_COUNT_OVER, 500, "超出单个商品的最大购买数量"),
+
+        # 数量 10 同样超过上限，用于覆盖更大的非法数量
+        (10, 500, "超出单个商品的最大购买数量"),
+
+        # 数量 99 属于明显超大值，验证错误信息仍然稳定
+        (99, 500, "超出单个商品的最大购买数量"),
+    ],
+    ids=["count_6", "count_10", "count_99"],
+)
+def test_shop_cart_update_count_over_limit(
+    cart_with_one_item,
+    goods_count,
+    expected_result_code,
+    expected_message_keyword,
+):
+    """改数量：超过单项上限时，应返回对应的业务错误"""
     cart_item_id = cart_with_one_item
-    response = update_shop_cart_count(cart_item_id, CART_COUNT_OVER)
+
+    response = update_shop_cart_count(cart_item_id, goods_count)
 
     print(f"\n[超限] cart_item_id: {cart_item_id}")
+    print(f"[超限] 提交数量: {goods_count}")
     print(f"[超限] 最终地址: {response.url}")
     print(f"[超限] HTTP 状态码: {response.status_code}")
 
+    # HTTP 状态码仍应为 200：业务失败不代表 HTTP 协议失败
     assert response.status_code == 200, f"HTTP 层不通：{response.status_code}"
 
     result = response.json()
-    print(f"[超限] resultCode: {result['resultCode']} | message: {result['message']}")
+    print(
+        f"[超限] resultCode: {result['resultCode']} | "
+        f"message: {result['message']}"
+    )
 
-    assert result["resultCode"] == 500, f"期望业务失败，实际返回：{result['resultCode']}"
-    assert "超出单个商品的最大购买数量" in result["message"], f"错误信息不对：{result['message']}"
+    assert result["resultCode"] == expected_result_code, (
+        f"数量 {goods_count} 期望 resultCode={expected_result_code}，"
+        f"实际返回：{result['resultCode']}"
+    )
+    assert expected_message_keyword in result["message"], (
+        f"数量 {goods_count} 的错误信息不对：{result['message']}"
+    )
 
 @pytest.mark.regression
 def test_shop_cart_list(cart_with_three_items):
