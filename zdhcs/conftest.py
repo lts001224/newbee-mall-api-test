@@ -1,5 +1,5 @@
 """全局 fixture：开工体检、造数据、清数据"""
-
+import os
 import pytest                          # 测试框架本体：fixture 装饰器、pytest.exit 都从这里来
 import requests                        # 发 HTTP 请求（开工体检那次，故意不用 session）
 
@@ -148,3 +148,21 @@ def empty_cart():
     _reset_cart(0)  # 前置：先清空，确保购物车里干干净净
     yield           # 用例执行
     _reset_cart(0)  # 后置：再清空一次
+
+def pytest_addoption(parser):
+    """注册 --base-url 命令行参数。"""
+    parser.addoption(
+        "--base-url",
+        action="store",
+        default=None,
+        help="覆盖被测系统地址，例如：http://192.168.1.10:28089",
+    )
+
+
+def pytest_configure(config):
+    """在 config.py 读取 MALL_BASE_URL 前，写入命令行传入的地址。"""
+    command_line_base_url = config.getoption("--base-url")
+
+    if command_line_base_url:
+        # config.py 稍后才导入，因此这里设置环境变量即可
+        os.environ["MALL_BASE_URL"] = command_line_base_url.rstrip("/")
