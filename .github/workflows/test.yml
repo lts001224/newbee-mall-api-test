@@ -10,9 +10,10 @@ on:
 jobs:
   pytest:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
 
     steps:
-      - name: 检出代码
+      - name: 检出自动化测试代码
         uses: actions/checkout@v4
 
       - name: 安装 Python
@@ -21,7 +22,7 @@ jobs:
           python-version: "3.13"
           cache: pip
 
-      - name: 安装依赖
+      - name: 安装 Python 依赖
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements.txt
@@ -102,6 +103,69 @@ jobs:
           if missing_tables:
               raise SystemExit(f"缺少核心数据表：{sorted(missing_tables)}")
           PY
+
+      - name: 安装 JDK 8
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "8"
+
+      - name: 克隆商城后端源码
+        run: |
+          git clone --depth 1 \
+            https://github.com/newbee-ltd/newbee-mall.git \
+            newbee-mall
+
+      - name: 构建商城后端
+        working-directory: newbee-mall
+        run: mvn -B clean package -DskipTests
+
+      - name: 启动商城后端
+        env:
+          SPRING_DATASOURCE_URL: "jdbc:mysql://127.0.0.1:3306/newbee_mall_db_v2?useUnicode=true&serverTimezone=Asia/Shanghai&characterEncoding=utf8&autoReconnect=true&useSSL=false&allowMultiQueries=true"
+          SPRING_DATASOURCE_USERNAME: root
+          SPRING_DATASOURCE_PASSWORD: "123456"
+        run: |
+          setsid java -jar target/newbee-mall-1.0.0-SNAPSHOT.jar \
+            > ../backend.log 2>&1 < /dev/null &
+
+          echo $! > ../backend.pid
+          echo "后端进程已启动，PID：$(cat ../backend.pid)"
+
+      - name: 等待商城后端响应
+        run: |
+          ready=0
+
+          for i in $(seq 1 90); do
+            http_code="$(curl -sS -o /dev/null \
+              -w '%{http_code}' \
+              --max-time 3 \
+              "http://127.0.0.1:28089/" || true)"
+
+            if [ "$http_code" != "000" ]; then
+              echo "后端已响应，HTTP 状态码：$http_code"
+              ready=1
+              break
+            fi
+
+            echo "第 $i 次检查：后端尚未就绪"
+            sleep 2
+          done
+
+          if [ "$ready" -ne 1 ]; then
+            echo "后端启动超时，最后 120 行日志："
+            tail -n 120 backend.log || true
+            exit 1
+          fi
+
+      - name: 上传后端启动日志
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-log
+          path: backend.log
+          if-no-files-found: ignore
+          retention-days: 7
 
       - name: 检查 pytest 收集结果
         run: |
