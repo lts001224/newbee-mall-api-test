@@ -19,11 +19,13 @@ jobs:
           MYSQL_DATABASE: "newbee_mall_db_v2"
         ports:
           - 3306:3306
+        volumes:
+          - ./db/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
         options: >-
           --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -p123456"
           --health-interval=10s
           --health-timeout=5s
-          --health-retries=10
+          --health-retries=12
 
     steps:
       - name: 检出代码
@@ -39,7 +41,72 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements.txt
-          pip install pytest-html allure-pytest
+          pip install pytest-html allure-pytest pymysql
+
+      - name: 等待数据库初始化完成
+        run: |
+          python - <<'PY'
+          import time
+
+          import pymysql
+
+          # 这些是接口自动化当前会用到的核心表。
+          required_tables = {
+              "tb_newbee_mall_user",
+              "tb_newbee_mall_goods_info",
+              "tb_newbee_mall_shopping_cart_item",
+              "tb_newbee_mall_order_info",
+              "tb_newbee_mall_order_item",
+          }
+
+          last_error = None
+
+          for attempt in range(1, 61):
+              try:
+                  conn = pymysql.connect(
+                      host="127.0.0.1",
+                      port=3306,
+                      user="root",
+                      password="123456",
+                      database="newbee_mall_db_v2",
+                      charset="utf8mb4",
+                      connect_timeout=3,
+                  )
+
+                  with conn.cursor() as cursor:
+                      cursor.execute(
+                          """
+                          SELECT TABLE_NAME
+                          FROM information_schema.TABLES
+                          WHERE TABLE_SCHEMA = %s
+                          """,
+                          ("newbee_mall_db_v2",),
+                      )
+                      existing_tables = {row[0] for row in cursor.fetchall()}
+
+                  conn.close()
+
+                  missing_tables = required_tables - existing_tables
+
+                  if not missing_tables:
+                      print(f"数据库初始化完成，当前共有 {len(existing_tables)} 张表")
+                      break
+
+                  print(
+                      f"第 {attempt} 次检查："
+                      f"还缺少 {sorted(missing_tables)}，等待导入完成"
+                  )
+
+              except Exception as error:
+                  last_error = error
+                  print(f"第 {attempt} 次连接数据库失败：{error}")
+
+              time.sleep(2)
+          else:
+              raise SystemExit(
+                  f"等待数据库初始化超时，最后一个错误：{last_error}"
+              )
+          PY
 
       - name: 检查 pytest 收集结果
         run: |
@@ -47,3 +114,7 @@ jobs:
             --html=report.html \
             --self-contained-html \
             --alluredir=allure-results
+
+      - name: 输出 MySQL 容器日志
+        if: failure()
+        run: docker logs ${{ job.services.mysql.id }}
