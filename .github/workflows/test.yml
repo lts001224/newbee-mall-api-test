@@ -110,6 +110,17 @@ jobs:
             --self-contained-html \
             --alluredir=allure-results
 
+      - name: 上传 pytest 报告产物
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pytest-reports
+          path: |
+            report.html
+            allure-results
+          if-no-files-found: ignore
+          retention-days: 14
+
       - name: 输出 MySQL 容器日志
         if: always()
         run: docker logs mall-mysql || true
