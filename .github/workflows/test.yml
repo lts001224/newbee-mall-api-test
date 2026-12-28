@@ -39,6 +39,11 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements.txt
+          pip install pytest-html allure-pytest
 
       - name: 检查 pytest 收集结果
-        run: pytest --collect-only -q
+        run: |
+          pytest --collect-only -q \
+            --html=report.html \
+            --self-contained-html \
+            --alluredir=allure-results
