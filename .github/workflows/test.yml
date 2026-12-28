@@ -126,17 +126,33 @@ jobs:
           SPRING_DATASOURCE_USERNAME: root
           SPRING_DATASOURCE_PASSWORD: "123456"
         run: |
-          setsid java -jar target/newbee-mall-1.0.0-SNAPSHOT.jar \
-            > ../backend.log 2>&1 < /dev/null &
+          LOG_FILE="$GITHUB_WORKSPACE/backend.log"
+          JAR_FILE="$GITHUB_WORKSPACE/newbee-mall/target/newbee-mall-1.0.0-SNAPSHOT.jar"
 
-          echo $! > ../backend.pid
-          echo "后端进程已启动，PID：$(cat ../backend.pid)"
+          echo "使用 jar：$JAR_FILE"
+          echo "日志文件：$LOG_FILE"
+
+          setsid java -jar "$JAR_FILE" \
+            > "$LOG_FILE" 2>&1 < /dev/null &
+
+          echo $! > "$GITHUB_WORKSPACE/backend.pid"
+          echo "后端进程已启动，PID：$(cat "$GITHUB_WORKSPACE/backend.pid")"
 
       - name: 等待商城后端响应
         run: |
+          LOG_FILE="$GITHUB_WORKSPACE/backend.log"
+          PID_FILE="$GITHUB_WORKSPACE/backend.pid"
+          backend_pid="$(cat "$PID_FILE" 2>/dev/null || true)"
+
           ready=0
 
           for i in $(seq 1 90); do
+            if [ -n "$backend_pid" ] && ! kill -0 "$backend_pid" 2>/dev/null; then
+              echo "后端进程已经退出，最后 150 行日志："
+              tail -n 150 "$LOG_FILE" || true
+              exit 1
+            fi
+
             http_code="$(curl -sS -o /dev/null \
               -w '%{http_code}' \
               --max-time 3 \
@@ -153,8 +169,8 @@ jobs:
           done
 
           if [ "$ready" -ne 1 ]; then
-            echo "后端启动超时，最后 120 行日志："
-            tail -n 120 backend.log || true
+            echo "后端启动超时，最后 150 行日志："
+            tail -n 150 "$LOG_FILE" || true
             exit 1
           fi
 
