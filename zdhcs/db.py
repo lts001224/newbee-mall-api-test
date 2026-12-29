@@ -34,3 +34,4 @@ def execute(sql, params=None):                                  # 改数据用�
 if __name__ == "__main__":                                      # 只有"直接运行本文件"时才执行下面两行；被别人 import 时不执行
     row = query_one("SELECT COUNT(*) AS total FROM tb_newbee_mall_order")  # 自测：数订单表行数，AS total 给结果起列名
     print("数据库连接成功，订单表共", row["total"], "条")                  # 打印；row 是字典，用列名当键取值
+
