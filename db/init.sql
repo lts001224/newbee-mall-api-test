@@ -25,6 +25,7 @@ CREATE DATABASE /*!32312 IF NOT EXISTS*/ `newbee_mall_db_v2` /*!40100 DEFAULT CH
 USE `newbee_mall_db_v2`;
 
 -- 商品收藏表
+DROP TABLE IF EXISTS `tb_newbee_mall_user_favorite`;
 CREATE TABLE `tb_newbee_mall_user_favorite` (
   `favorite_id` bigint(20) NOT NULL AUTO_INCREMENT COMMENT '收藏记录主键ID',
   `user_id` bigint(20) NOT NULL COMMENT '收藏用户ID，关联用户表主键',
@@ -310,7 +311,7 @@ CREATE TABLE `tb_newbee_mall_user` (
   `locked_flag` tinyint(4) NOT NULL DEFAULT '0' COMMENT '锁定标识字段(0-未锁定 1-已锁定)',
   `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '注册时间',
   PRIMARY KEY (`user_id`) USING BTREE
-) ENGINE=InnoDB AUTO_INCREMENT=10 DEFAULT CHARSET=utf8 ROW_FORMAT=DYNAMIC;
+) ENGINE=InnoDB AUTO_INCREMENT=11 DEFAULT CHARSET=utf8 ROW_FORMAT=DYNAMIC;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
@@ -319,7 +320,8 @@ CREATE TABLE `tb_newbee_mall_user` (
 
 LOCK TABLES `tb_newbee_mall_user` WRITE;
 /*!40000 ALTER TABLE `tb_newbee_mall_user` DISABLE KEYS */;
-INSERT INTO `tb_newbee_mall_user` VALUES (1,'十三','13700002703','e10adc3949ba59abbe56e057f20f883e','我不怕千万人阻挡，只怕自己投降','杭州市西湖区xx小区x幢419 十三 137xxxx2703',0,0,'2019-09-22 08:44:57'),(6,'测试用户1','13711113333','dda01dc6d334badcd031102be6bee182','测试用户1','上海浦东新区XX路XX号 999 137xxxx7797',0,0,'2019-08-29 10:51:39'),(7,'测试用户2测试用户2测试用户2测试用户2','13811113333','dda01dc6d334badcd031102be6bee182','测试用户2','杭州市西湖区xx小区x幢419 十三 137xxxx2703',0,0,'2019-08-29 10:55:08'),(8,'测试用户3','13911113333','dda01dc6d334badcd031102be6bee182','测试用户3','杭州市西湖区xx小区x幢419 十三 137xxxx2703',0,0,'2019-08-29 10:55:16'),(9,'测试昵称1798465186','13800000000','e10adc3949ba59abbe56e057f20f883e','接口自动化测试','- **收货人**：`张三` - **手机号**：`13800138000` - **详细地址**：`上海市浦东新区张江路1号`',0,0,'2026-12-14 13:32:57');
+INSERT INTO `tb_newbee_mall_user` VALUES (1,'十三','13700002703','e10adc3949ba59abbe56e057f20f883e','我不怕千万人阻挡，只怕自己投降','杭州市西湖区xx小区x幢419 十三 137xxxx2703',0,0,'2019-09-22 08:44:57'),(6,'测试用户1','13711113333','dda01dc6d334badcd031102be6bee182','测试用户1','上海浦东新区XX路XX号 999 137xxxx7797',0,0,'2019-08-29 10:51:39'),(7,'测试用户2测试用户2测试用户2测试用户2','13811113333','dda01dc6d334badcd031102be6bee182','测试用户2','杭州市西湖区xx小区x幢419 十三 137xxxx2703',0,0,'2019-08-29 10:55:08'),(8,'测试用户3','13911113333','dda01dc6d334badcd031102be6bee182','测试用户3','杭州市西湖区xx小区x幢419 十三 137xxxx2703',0,0,'2019-08-29 10:55:16'),(9,'测试昵称1798465186','13800000000','e10adc3949ba59abbe56e057f20f883e','接口自动化测试','- **收货人**：`张三` - **手机号**：`13800138000` - **详细地址**：`上海市浦东新区张江路1号`',0,0,'2026-12-14 13:32:57'),
+(10,'收藏越权测试用户','13800000002','e10adc3949ba59abbe56e057f20f883e','收藏模块水平越权自动化测试','',0,0,'2026-12-28 14:29:24');
 /*!40000 ALTER TABLE `tb_newbee_mall_user` ENABLE KEYS */;
 UNLOCK TABLES;
 
