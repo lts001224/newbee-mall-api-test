@@ -26,7 +26,7 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements.txt
-          pip install pytest-html allure-pytest pymysql
+          pip install pytest-html allure-pytest pymysql requests
 
       - name: 启动 MySQL 5.7
         run: |
@@ -110,14 +110,22 @@ jobs:
           distribution: temurin
           java-version: "8"
 
+      - name: 缓存 Maven 依赖
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository
+          key: ${{ runner.os }}-maven-${{ hashFiles('star-mall-lab/pom.xml') }}
+          restore-keys: |
+            ${{ runner.os }}-maven-
+
       - name: 克隆商城后端源码
         run: |
           git clone --depth 1 \
-            https://github.com/newbee-ltd/newbee-mall.git \
-            newbee-mall
+            https://github.com/lts001224/star-mall-lab.git \
+            star-mall-lab
 
       - name: 构建商城后端
-        working-directory: newbee-mall
+        working-directory: star-mall-lab
         run: mvn -B clean package -DskipTests
 
       - name: 启动商城后端
@@ -125,9 +133,10 @@ jobs:
           SPRING_DATASOURCE_URL: "jdbc:mysql://127.0.0.1:3306/newbee_mall_db_v2?useUnicode=true&serverTimezone=Asia/Shanghai&characterEncoding=utf8&autoReconnect=true&useSSL=false&allowMultiQueries=true"
           SPRING_DATASOURCE_USERNAME: root
           SPRING_DATASOURCE_PASSWORD: "123456"
+          MALL_LOGIN_CAPTCHA_ENABLED: "false"
         run: |
           LOG_FILE="$GITHUB_WORKSPACE/backend.log"
-          JAR_FILE="$GITHUB_WORKSPACE/newbee-mall/target/newbee-mall-1.0.0-SNAPSHOT.jar"
+          JAR_FILE="$GITHUB_WORKSPACE/star-mall-lab/target/newbee-mall-1.0.0-SNAPSHOT.jar"
 
           echo "使用 jar：$JAR_FILE"
           echo "日志文件：$LOG_FILE"
@@ -174,18 +183,23 @@ jobs:
             exit 1
           fi
 
-      - name: 上传后端启动日志
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: backend-log
-          path: backend.log
-          if-no-files-found: ignore
-          retention-days: 7
+      - name: CI 自动登录并写入 JSESSIONID
+        env:
+          MALL_BASE_URL: http://127.0.0.1:28089
+          MALL_TEST_USERNAME: "13800000000"
+          MALL_TEST_PASSWORD: "123456"
+        run: python scripts/ci_login.py
 
-      - name: 检查 pytest 收集结果
+      - name: 执行完整 pytest 回归
+        env:
+          MALL_BASE_URL: http://127.0.0.1:28089
+          DB_HOST: 127.0.0.1
+          DB_PORT: "3306"
+          DB_USER: root
+          DB_PASSWORD: "123456"
+          DB_NAME: newbee_mall_db_v2
         run: |
-          pytest --collect-only -q \
+          pytest -v \
             --html=report.html \
             --self-contained-html \
             --alluredir=allure-results
@@ -200,6 +214,15 @@ jobs:
             allure-results
           if-no-files-found: ignore
           retention-days: 14
+
+      - name: 上传后端启动日志
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-log
+          path: backend.log
+          if-no-files-found: ignore
+          retention-days: 7
 
       - name: 输出 MySQL 容器日志
         if: always()
